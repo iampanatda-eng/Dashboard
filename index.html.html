@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบค้นหาการลงปฏิบัติงาน OPD — Bangkok Hospital Chiang Mai</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0d1f3c;
+    --navy-mid: #162d52;
+    --teal: #00a99d;
+    --teal-light: #00c4b6;
+    --teal-faint: #e8f8f7;
+    --gold: #c9a84c;
+    --white: #ffffff;
+    --off-white: #f7f9fc;
+    --gray-light: #eef1f5;
+    --gray-mid: #b0bac8;
+    --gray-text: #6b7a93;
+    --text: #1a2640;
+    --border: #dde3ed;
+    --red: #e05a5a;
+    --shadow: 0 4px 24px rgba(13,31,60,0.10);
+    --shadow-lg: 0 8px 40px rgba(13,31,60,0.15);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'IBM Plex Sans Thai', 'Sarabun', sans-serif;
+    background: var(--off-white);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--navy);
+    padding: 0 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 68px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-logo {
+    width: 36px; height: 36px;
+    background: var(--teal);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .header-logo svg { width: 22px; height: 22px; fill: white; }
+  .header-title { color: var(--white); font-size: 16px; font-weight: 600; letter-spacing: 0.01em; }
+  .header-sub { color: var(--teal-light); font-size: 12px; font-weight: 400; }
+  .header-badge {
+    background: rgba(0,169,157,0.18);
+    border: 1px solid rgba(0,169,157,0.35);
+    color: var(--teal-light);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .main { max-width: 1100px; margin: 0 auto; padding: 36px 24px 60px; }
+
+  /* ── UPLOAD ZONE ── */
+  .upload-section { margin-bottom: 28px; }
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    background: var(--white);
+    padding: 44px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.22s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .upload-zone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(0,169,157,0.03) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--teal);
+    background: var(--teal-faint);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow);
+  }
+  .upload-zone input { display: none; }
+  .upload-icon {
+    width: 54px; height: 54px;
+    background: linear-gradient(135deg, var(--teal) 0%, #007f78 100%);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+    box-shadow: 0 4px 14px rgba(0,169,157,0.35);
+  }
+  .upload-icon svg { width: 28px; height: 28px; fill: white; }
+  .upload-title { font-size: 18px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .upload-desc { font-size: 13px; color: var(--gray-text); }
+  .upload-desc span { color: var(--teal); font-weight: 500; }
+
+  /* ── FILE INFO BAR ── */
+  .file-info-bar {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 18px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+  .file-info-bar.visible { display: flex; }
+  .file-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, #1d6f42 0%, #157a3c 100%);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .file-icon svg { width: 20px; height: 20px; fill: white; }
+  .file-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .file-meta { font-size: 12px; color: var(--gray-text); margin-top: 2px; }
+  .file-change-btn {
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: var(--gray-text);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .file-change-btn:hover { border-color: var(--teal); color: var(--teal); }
+
+  /* ── STATS ROW ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+    display: none;
+  }
+  .stats-row.visible { display: grid; }
+  .stat-card {
+    background: var(--white);
+    border-radius: 12px;
+    padding: 20px 22px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--teal);
+    border-radius: 3px 3px 0 0;
+  }
+  .stat-card.gold::after { background: var(--gold); }
+  .stat-card.navy::after { background: var(--navy); }
+  .stat-card.red::after { background: var(--red); }
+  .stat-label { font-size: 11px; font-weight: 500; color: var(--gray-text); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .stat-value { font-size: 28px; font-weight: 700; color: var(--navy); line-height: 1; }
+  .stat-unit { font-size: 13px; font-weight: 400; color: var(--gray-text); margin-top: 4px; }
+
+  /* ── SEARCH SECTION ── */
+  .search-section {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 28px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+    display: none;
+  }
+  .search-section.visible { display: block; }
+  .search-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+  .search-group { flex: 1; min-width: 220px; }
+  .search-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gray-text);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+  .search-input-wrap { position: relative; }
+  .search-input-wrap svg {
+    position: absolute;
+    left: 14px; top: 50%;
+    transform: translateY(-50%);
+    width: 18px; height: 18px;
+    fill: var(--gray-mid);
+    pointer-events: none;
+  }
+  .search-input {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 14px 11px 42px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--off-white);
+    transition: all 0.18s;
+    outline: none;
+  }
+  .search-input:focus {
+    border-color: var(--teal);
+    background: var(--white);
+    box-shadow: 0 0 0 3px rgba(0,169,157,0.12);
+  }
+  .filter-select {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--off-white);
+    transition: all 0.18s;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7a93' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+  }
+  .filter-select:focus { border-color: var(--teal); background-color: var(--white); box-shadow: 0 0 0 3px rgba(0,169,157,0.12); }
+
+  /* Suggestions dropdown */
+  .suggestions-box {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0; right: 0;
+    background: var(--white);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-lg);
+    z-index: 100;
+    max-height: 220px;
+    overflow-y: auto;
+    display: none;
+  }
+  .suggestions-box.open { display: block; }
+  .suggestion-item {
+    padding: 11px 16px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.12s;
+    border-bottom: 1px solid var(--gray-light);
+  }
+  .suggestion-item:last-child { border-bottom: none; }
+  .suggestion-item:hover { background: var(--teal-faint); color: var(--teal); }
+  .suggestion-item .dept-tag {
+    font-size: 11px;
+    color: var(--gray-text);
+    margin-left: 8px;
+  }
+
+  /* Clear + search btns */
+  .btn-search {
+    background: linear-gradient(135deg, var(--teal) 0%, #008a84 100%);
+    color: white;
+    border: none;
+    border-radius: 9px;
+    padding: 11px 26px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.18s;
+    white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(0,169,157,0.30);
+  }
+  .btn-search:hover { transform: translateY(-1px); box-shadow: 0 5px 16px rgba(0,169,157,0.40); }
+  .btn-clear {
+    background: var(--off-white);
+    color: var(--gray-text);
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 18px;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-clear:hover { border-color: var(--red); color: var(--red); }
+
+  /* ── RESULT SECTION ── */
+  .result-section { display: none; }
+  .result-section.visible { display: block; }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .result-doctor-name {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--navy);
+  }
+  .result-doctor-name .prefix {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--gray-text);
+    margin-right: 4px;
+  }
+  .result-summary-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    background: var(--teal-faint);
+    color: var(--teal);
+    border: 1px solid rgba(0,169,157,0.25);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .pill.gold { background: #fdf7ea; color: #9a7020; border-color: #e8d08a; }
+
+  /* Table */
+  .table-wrap {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    background: var(--navy);
+    color: var(--white);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 14px 18px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  thead th:first-child { border-radius: 0; }
+  tbody tr { border-bottom: 1px solid var(--gray-light); transition: background 0.12s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--teal-faint); }
+  tbody td {
+    padding: 13px 18px;
+    font-size: 13.5px;
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .td-date { font-weight: 600; color: var(--navy); white-space: nowrap; }
+  .td-dept {
+    display: inline-flex; align-items: center;
+    background: var(--gray-light);
+    color: var(--gray-text);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .td-time { color: var(--navy-mid); font-weight: 500; white-space: nowrap; }
+  .td-hours {
+    font-weight: 700;
+    color: var(--teal);
+  }
+  .td-note { color: var(--gray-text); font-size: 12.5px; font-style: italic; }
+  .td-confirm {
+    display: inline-flex; align-items: center; gap: 4px;
+    color: #1a7a4c; font-size: 12px; font-weight: 600;
+  }
+
+  /* Empty / no-result state */
+  .empty-state {
+    text-align: center;
+    padding: 60px 32px;
+    color: var(--gray-text);
+  }
+  .empty-state .empty-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.4;
+  }
+  .empty-state p { font-size: 15px; }
+
+  /* ── FOOTER ── */
+  .footer {
+    text-align: center;
+    margin-top: 48px;
+    color: var(--gray-mid);
+    font-size: 11.5px;
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--gray-light); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb { background: var(--gray-mid); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--teal); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-left">
+    <div class="header-logo">
+      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/><path d="M11 7h2v2h-2zm0 4h2v6h-2z"/></svg>
+    </div>
+    <div>
+      <div class="header-title">ระบบค้นหาการลงปฏิบัติงาน OPD</div>
+      <div class="header-sub">Bangkok Hospital Chiang Mai — Medical Affairs Office</div>
+    </div>
+  </div>
+  <div class="header-badge">MAO · BCM</div>
+</header>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- UPLOAD ZONE -->
+  <div class="upload-section">
+    <div class="upload-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/><path d="M8 15h3v3h2v-3h3l-4-4-4 4z"/></svg>
+      </div>
+      <div class="upload-title">ลาก & วางไฟล์ Excel ที่นี่</div>
+      <div class="upload-desc">หรือ <span>คลิกเพื่อเลือกไฟล์</span> — รองรับ .xlsx และ .xls</div>
+    </div>
+  </div>
+
+  <!-- FILE INFO BAR -->
+  <div class="file-info-bar" id="fileInfoBar">
+    <div class="file-icon">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>
+    </div>
+    <div>
+      <div class="file-name" id="fileName">—</div>
+      <div class="file-meta" id="fileMeta">—</div>
+    </div>
+    <button class="file-change-btn" onclick="resetFile()">เปลี่ยนไฟล์</button>
+  </div>
+
+  <!-- STATS ROW -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card">
+      <div class="stat-label">รายการทั้งหมด</div>
+      <div class="stat-value" id="statTotal">0</div>
+      <div class="stat-unit">รายการ</div>
+    </div>
+    <div class="stat-card gold">
+      <div class="stat-label">จำนวนแพทย์</div>
+      <div class="stat-value" id="statDoctors">0</div>
+      <div class="stat-unit">ท่าน</div>
+    </div>
+    <div class="stat-card navy">
+      <div class="stat-label">จำนวนแผนก</div>
+      <div class="stat-value" id="statDepts">0</div>
+      <div class="stat-unit">แผนก</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">ชั่วโมงรวม</div>
+      <div class="stat-value" id="statHours">0</div>
+      <div class="stat-unit">ชั่วโมง</div>
+    </div>
+  </div>
+
+  <!-- SEARCH SECTION -->
+  <div class="search-section" id="searchSection">
+    <div class="search-row">
+      <div class="search-group" style="flex:2; position:relative;">
+        <label>ค้นหาแพทย์</label>
+        <div class="search-input-wrap">
+          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="พิมพ์ชื่อ หรือ นามสกุลแพทย์..."
+            autocomplete="off"
+          />
+          <div class="suggestions-box" id="suggestionsBox"></div>
+        </div>
+      </div>
+      <div class="search-group">
+        <label>กรองแผนก</label>
+        <select class="filter-select" id="deptFilter">
+          <option value="">ทุกแผนก</option>
+        </select>
+      </div>
+      <div class="search-group">
+        <label>ช่วงเดือน</label>
+        <select class="filter-select" id="monthFilter">
+          <option value="">ทุกช่วงเวลา</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;padding-bottom:0;">
+        <button class="btn-search" onclick="doSearch()">ค้นหา</button>
+        <button class="btn-clear" onclick="clearSearch()">ล้าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT SECTION -->
+  <div class="result-section" id="resultSection">
+    <div class="result-header">
+      <div>
+        <div id="resultDoctorName" class="result-doctor-name">—</div>
+        <div style="font-size:13px;color:var(--gray-text);margin-top:4px;" id="resultSubtitle"></div>
+      </div>
+      <div class="result-summary-pills" id="resultPills"></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:130px">วันที่ออกตรวจ</th>
+            <th>แผนก</th>
+            <th>เวลาเข้า</th>
+            <th>เวลาออก</th>
+            <th style="width:80px">ชั่วโมง</th>
+            <th>สถานะ</th>
+            <th>หมายเหตุ</th>
+          </tr>
+        </thead>
+        <tbody id="resultTbody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyState" style="display:none;">
+        <div class="empty-icon">🔍</div>
+        <p>ไม่พบข้อมูลที่ค้นหา กรุณาลองใหม่อีกครั้ง</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Medical Affairs Office · Bangkok Hospital Chiang Mai · ระบบค้นหาการลงปฏิบัติงาน OPD
+  </div>
+</main>
+
+<script>
+// ────────────────────────────────────────────────
+//  DATA STORE
+// ────────────────────────────────────────────────
+let allRows = [];
+
+// Convert Excel serial date → "D MMM YYYY" (Thai month names)
+const THAI_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const THAI_DAYS = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+
+function excelDateToJS(serial) {
+  if (!serial) return null;
+  const num = parseFloat(serial);
+  if (isNaN(num)) return null;
+  // Excel serial: 1 = Jan 1, 1900 (with leap year bug)
+  const d = new Date(Math.round((num - 25569) * 86400 * 1000));
+  return d;
+}
+
+function formatDateThai(serial) {
+  const d = excelDateToJS(serial);
+  if (!d) return serial ?? '—';
+  const day = d.getUTCDate();
+  const mon = THAI_MONTHS[d.getUTCMonth()];
+  const yr  = d.getUTCFullYear() + 543;
+  const dow = THAI_DAYS[d.getUTCDay()];
+  return `${dow} ${day} ${mon} ${yr}`;
+}
+
+function formatMonthYear(serial) {
+  const d = excelDateToJS(serial);
+  if (!d) return null;
+  return `${THAI_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
+}
+
+function normalizeHours(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const s = String(val).replace(/\s/g, '');
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
+function cleanDoctorName(name) {
+  if (!name) return '';
+  return String(name).trim().replace(/\s+/g, ' ');
+}
+
+// ────────────────────────────────────────────────
+//  FILE UPLOAD
+// ────────────────────────────────────────────────
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'binary' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      parseData(raw, file.name, file.size);
+    } catch(err) {
+      alert('ไม่สามารถอ่านไฟล์ได้: ' + err.message);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+function parseData(raw, fileName, fileSize) {
+  if (!raw || raw.length < 2) { alert('ไม่พบข้อมูลในไฟล์'); return; }
+
+  // Find header row (contains "ชื่อ-นามสกุลแพทย์")
+  let headerIdx = 0;
+  for (let i = 0; i < Math.min(5, raw.length); i++) {
+    if (raw[i].some(c => String(c).includes('ชื่อ-นามสกุลแพทย์') || String(c).includes('แพทย์'))) {
+      headerIdx = i; break;
+    }
+  }
+
+  const headers = raw[headerIdx].map(h => String(h).trim());
+
+  // Map column indices
+  const col = (keywords) => {
+    for (const kw of keywords) {
+      const idx = headers.findIndex(h => h.includes(kw));
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  };
+
+  const iDoctor  = col(['ชื่อ-นามสกุลแพทย์','ชื่อแพทย์','Doctor']);
+  const iDate    = col(['วันที่ออกตรวจ','วันที่','Date']);
+  const iDept    = col(['แผนก']);
+  const iIn      = col(['เวลาเข้าปฏิบัติงาน','เวลาเข้า']);
+  const iOut     = col(['เวลาออกปฏิบัติงาน','เวลาออก']);
+  const iHours   = col(['จำนวนชั่วโมง','ชั่วโมง']);
+  const iConfirm = col(['ยืนยัน']);
+  const iNote    = col(['หมายเหตุ','Note','Remark']);
+
+  allRows = [];
+  for (let i = headerIdx + 1; i < raw.length; i++) {
+    const r = raw[i];
+    const doctorRaw = iDoctor >= 0 ? r[iDoctor] : '';
+    const doctor = cleanDoctorName(doctorRaw);
+    if (!doctor) continue;
+
+    allRows.push({
+      doctor,
+      date:    iDate    >= 0 ? r[iDate]    : '',
+      dept:    iDept    >= 0 ? String(r[iDept]).trim()  : '',
+      timeIn:  iIn      >= 0 ? String(r[iIn]).trim()    : '',
+      timeOut: iOut     >= 0 ? String(r[iOut]).trim()   : '',
+      hours:   iHours   >= 0 ? r[iHours]   : '',
+      confirm: iConfirm >= 0 ? String(r[iConfirm]).trim() : '',
+      note:    iNote    >= 0 ? String(r[iNote]).trim()  : '',
+    });
+  }
+
+  // Show UI
+  document.getElementById('fileInfoBar').classList.add('visible');
+  document.getElementById('fileName').textContent = fileName;
+  document.getElementById('fileMeta').textContent =
+    `${allRows.length} รายการ · ${(fileSize/1024).toFixed(1)} KB`;
+
+  buildStats();
+  buildFilters();
+  document.getElementById('statsRow').classList.add('visible');
+  document.getElementById('searchSection').classList.add('visible');
+  document.getElementById('uploadSection');
+  dropZone.style.display = 'none';
+}
+
+function resetFile() {
+  allRows = [];
+  fileInput.value = '';
+  dropZone.style.display = '';
+  document.getElementById('fileInfoBar').classList.remove('visible');
+  document.getElementById('statsRow').classList.remove('visible');
+  document.getElementById('searchSection').classList.remove('visible');
+  document.getElementById('resultSection').classList.remove('visible');
+}
+
+// ────────────────────────────────────────────────
+//  STATS
+// ────────────────────────────────────────────────
+function buildStats() {
+  const doctors = new Set(allRows.map(r => r.doctor)).size;
+  const depts   = new Set(allRows.map(r => r.dept)).size;
+  const totalHrs = allRows.reduce((s, r) => s + (normalizeHours(r.hours) ?? 0), 0);
+
+  document.getElementById('statTotal').textContent   = allRows.length;
+  document.getElementById('statDoctors').textContent = doctors;
+  document.getElementById('statDepts').textContent   = depts;
+  document.getElementById('statHours').textContent   = totalHrs % 1 === 0 ? totalHrs : totalHrs.toFixed(1);
+}
+
+// ────────────────────────────────────────────────
+//  FILTERS
+// ────────────────────────────────────────────────
+function buildFilters() {
+  // Departments
+  const depts = [...new Set(allRows.map(r => r.dept).filter(Boolean))].sort();
+  const deptSel = document.getElementById('deptFilter');
+  deptSel.innerHTML = '<option value="">ทุกแผนก</option>' +
+    depts.map(d => `<option value="${escHtml(d)}">${escHtml(d)}</option>`).join('');
+
+  // Months
+  const monthSet = new Set();
+  allRows.forEach(r => {
+    const m = formatMonthYear(r.date);
+    if (m) monthSet.add(m);
+  });
+  const months = [...monthSet];
+  const monthSel = document.getElementById('monthFilter');
+  monthSel.innerHTML = '<option value="">ทุกช่วงเวลา</option>' +
+    months.map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('');
+}
+
+// ────────────────────────────────────────────────
+//  AUTOCOMPLETE
+// ────────────────────────────────────────────────
+const searchInput = document.getElementById('searchInput');
+const suggestionsBox = document.getElementById('suggestionsBox');
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim().toLowerCase();
+  if (!q || q.length < 1) { suggestionsBox.classList.remove('open'); return; }
+
+  const matched = [...new Set(allRows.map(r => r.doctor))]
+    .filter(name => name.toLowerCase().includes(q))
+    .slice(0, 8);
+
+  if (!matched.length) { suggestionsBox.classList.remove('open'); return; }
+
+  suggestionsBox.innerHTML = matched.map(name => {
+    const depts = [...new Set(allRows.filter(r => r.doctor === name).map(r => r.dept))].join(', ');
+    return `<div class="suggestion-item" onclick="selectSuggestion('${escHtml(name)}')">${escHtml(name)}<span class="dept-tag">${escHtml(depts)}</span></div>`;
+  }).join('');
+  suggestionsBox.classList.add('open');
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#searchInput') && !e.target.closest('#suggestionsBox')) {
+    suggestionsBox.classList.remove('open');
+  }
+});
+
+function selectSuggestion(name) {
+  searchInput.value = name;
+  suggestionsBox.classList.remove('open');
+  doSearch();
+}
+
+// ────────────────────────────────────────────────
+//  SEARCH
+// ────────────────────────────────────────────────
+function doSearch() {
+  suggestionsBox.classList.remove('open');
+  const q     = searchInput.value.trim().toLowerCase();
+  const dept  = document.getElementById('deptFilter').value;
+  const month = document.getElementById('monthFilter').value;
+
+  let results = allRows.filter(r => {
+    const nameMatch = !q || r.doctor.toLowerCase().includes(q);
+    const deptMatch = !dept || r.dept === dept;
+    const monthMatch = !month || formatMonthYear(r.date) === month;
+    return nameMatch && deptMatch && monthMatch;
+  });
+
+  // Sort by date ascending
+  results = results.slice().sort((a, b) => parseFloat(a.date) - parseFloat(b.date));
+
+  renderResults(results, q);
+}
+
+function clearSearch() {
+  searchInput.value = '';
+  document.getElementById('deptFilter').value = '';
+  document.getElementById('monthFilter').value = '';
+  suggestionsBox.classList.remove('open');
+  document.getElementById('resultSection').classList.remove('visible');
+}
+
+// ────────────────────────────────────────────────
+//  RENDER RESULTS
+// ────────────────────────────────────────────────
+function renderResults(results, query) {
+  const section = document.getElementById('resultSection');
+  const tbody   = document.getElementById('resultTbody');
+  const empty   = document.getElementById('emptyState');
+  const nameEl  = document.getElementById('resultDoctorName');
+  const subEl   = document.getElementById('resultSubtitle');
+  const pillsEl = document.getElementById('resultPills');
+
+  section.classList.add('visible');
+
+  if (!results.length) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    nameEl.textContent = query ? `"${query}"` : 'ผลการค้นหา';
+    subEl.textContent = 'ไม่พบข้อมูล';
+    pillsEl.innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  // Header info
+  const uniqueDoctors = [...new Set(results.map(r => r.doctor))];
+  if (uniqueDoctors.length === 1) {
+    nameEl.textContent = uniqueDoctors[0];
+  } else {
+    nameEl.textContent = `ผลการค้นหา: "${query || 'ทั้งหมด'}"`;
+  }
+  subEl.textContent = '';
+
+  // Pills
+  const totalHrs = results.reduce((s, r) => s + (normalizeHours(r.hours) ?? 0), 0);
+  const deptsList = [...new Set(results.map(r => r.dept))].filter(Boolean);
+  pillsEl.innerHTML =
+    `<span class="pill">${results.length} รายการ</span>` +
+    `<span class="pill gold">รวม ${totalHrs % 1 === 0 ? totalHrs : totalHrs.toFixed(1)} ชั่วโมง</span>` +
+    (deptsList.length === 1 ? `<span class="pill">${escHtml(deptsList[0])}</span>` : '');
+
+  // Table rows
+  tbody.innerHTML = results.map(r => {
+    const hrs = normalizeHours(r.hours);
+    const confirm = r.confirm.includes('ยืนยัน')
+      ? `<span class="td-confirm">✓ ยืนยัน</span>`
+      : `<span style="color:var(--gray-mid);font-size:12px;">${escHtml(r.confirm)}</span>`;
+    return `
+      <tr>
+        <td class="td-date">${formatDateThai(r.date)}</td>
+        <td><span class="td-dept">${escHtml(r.dept || '—')}</span></td>
+        <td class="td-time">${escHtml(r.timeIn || '—')}</td>
+        <td class="td-time">${escHtml(r.timeOut || '—')}</td>
+        <td class="td-hours">${hrs !== null ? hrs : '—'}</td>
+        <td>${confirm}</td>
+        <td class="td-note">${escHtml(r.note || '')}</td>
+      </tr>`;
+  }).join('');
+}
+
+// ────────────────────────────────────────────────
+//  UTILS
+// ────────────────────────────────────────────────
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+</script>
+</body>
+</html>
